@@ -1,0 +1,26 @@
+# Game profile of SAMURAI MAIDEN (Unity 2020.3.36f1, IL2CPP, SDK 14.3.0, USA).
+# Provisional profile generated with dm/games/profile_guess.py and compared with 0100599012F08000 (same subsdk0/sdk).
+title_id	01003CE018AF6000
+program_id	01003CE018AF6000
+
+name	SAMURAI MAIDEN
+ipa	01003ce018af6000.ipa
+app_category	public.app-category.games
+
+build	v589824	1.60	main=a70d347cf6aaacf3d544b40388fc0693	subsdk0=c781dd63daf0ddcdb9975da50a198f93	sdk=2aef2cffb104ee7c9e212fd2f4c731e9
+package	v589824
+shader_versions	v589824
+
+modules	main subsdk0 sdk
+romfs_marker	Data/StreamingAssets/aa/settings.json
+zip_store	.acb:.acf:.assets:.awb:.bundle:.dat:.json:.png:.resource:.resS:.usm
+
+sys_resource	0x1000000
+mem_reserve	0x140000000
+mem_alias	0x118000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+address_space	39
+
+shader_groups	/Data/=data
+shader_note	SAMURAI MAIDEN shaders (provisional profile)
