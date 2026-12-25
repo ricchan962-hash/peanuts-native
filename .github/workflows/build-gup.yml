@@ -33,7 +33,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Setup Android SDK 36 and NDK 28.2.13676358
+            - name: Setup Android SDK 36 and NDK 28.2.13676358
         run: |
           SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
@@ -41,19 +41,19 @@ jobs:
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "ndk;28.2.13676358"
           echo "ANDROID_NDK_HOME=$SDK/ndk/28.2.13676358" >> "$GITHUB_ENV"
-          echo "sdk.dir=$SDK" > android/app/local.properties
+          echo "sdk.dir=$SDK" > app/local.properties
 
       - name: Build on-device packer stage
         run: |
           export MSBuildEnableWorkloadResolver=false
           STAGE_WORK="$RUNNER_TEMP/nxstage"
           echo "STAGE_WORK=$STAGE_WORK" >> "$GITHUB_ENV"
-          zsh peanuts/scripts/ondevice-stage.sh "$STAGE_WORK"
+          zsh scripts/ondevice-stage.sh "$STAGE_WORK"
 
       - name: Build APK (01006DD00CC96000 side-by-side)
         run: |
-          chmod +x android/app/gradlew
-          cd android/app
+          chmod +x app/gradlew
+          cd app
           ./gradlew --no-daemon \
             -PnxPackStage="$STAGE_WORK/stage" \
             -PnxGames=01006DD00CC96000,01003CE018AF6000,0100199023B2E000,01004D5023B32000,0100A4C023B34000 \
@@ -65,7 +65,7 @@ jobs:
 
       - name: Locate APK
         run: |
-          find android/app -maxdepth 5 -name "*.apk" -ls
+          find app -maxdepth 5 -name "*.apk" -ls
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -73,5 +73,5 @@ jobs:
           name: peanuts-gup-01006DD00CC96000-apk
           if-no-files-found: error
           path: |
-            android/app/out/*.apk
-            android/app/build/outputs/apk/**/*.apk
+            app/out/*.apk
+            app/build/outputs/apk/**/*.apk
