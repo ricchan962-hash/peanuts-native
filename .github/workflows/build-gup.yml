@@ -52,6 +52,7 @@ jobs:
 
       - name: Build APK (01006DD00CC96000 side-by-side)
         run: |
+          python3 scripts/tables.py get
           chmod +x app/gradlew
           cd app
           ./gradlew --no-daemon \
