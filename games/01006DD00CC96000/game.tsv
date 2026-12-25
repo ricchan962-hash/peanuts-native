@@ -1,1 +1,21 @@
-
+# Game profile of Girls und Panzer: Dream Tank Match DX (Unity 2017.4.9f1, IL2CPP, SDK 5, JPN).
+# Provisional profile based on Broforce (010060A00B53C000).
+title_id	01006DD00CC96000
+program_id	01006DD00CC96000
+name	GIRLS und PANZER Dream Tank Match DX
+ipa	01006dd00cc96000.ipa
+app_category	public.app-category.games
+build	v65536	1.0.1	main=02dd0df281384e4f98a90ea9e7725d93	subsdk0=3ea6dab83576bfbefbbe25941aab977f	sdk=0bce43d102a52d02033ca5e145d4be53
+package	v65536
+shader_versions	v65536
+modules	main subsdk0 sdk
+romfs_marker	Data/StreamingAssets/gup_sound_Voice_story.awb
+zip_store	.acb:.assets:.awb:.dat:.jpg:.png:.resS
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+sys_resource	0x0
+mem_used	0x5a00000
+shader_groups	/Data/=data
+shader_note	Girls und Panzer Dream Tank Match DX shaders
