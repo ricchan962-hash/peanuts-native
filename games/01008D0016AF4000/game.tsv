@@ -1,0 +1,21 @@
+# Provisional profile for Neptunia x SENRAN KAGURA: Ninja Wars (v0)
+title_id	01008D0016AF4000
+program_id	01008D0016AF4000
+name	Neptunia x SENRAN KAGURA: Ninja Wars
+ipa	NeptuniaXSenranKaguraNinjaWars.ipa
+app_category	public.app-category.games
+
+build	v0	1.0.0	main=fb827bf029e0778a72fe8855335ca7d0 sdk=e8cdceb1e77a8465fe20f21928e8d296
+package	v0
+shader_versions	v0
+
+modules	main sdk
+romfs_marker	tam_sys/Shader/fxed.tshd
+
+mem_reserve	0x100000000
+mem_alias	0x10000000
+mem_stack	0x10000000
+app_pool	0xCD500000
+address_space	39
+sys_resource	0x0
+shader_note	Neptunia x SENRAN KAGURA: Ninja Wars (v0)
