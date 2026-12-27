@@ -87,3 +87,36 @@ def scan(ss, path, rel, head, args, found, trees):
             if raw and _GLSLC in raw:
                 found += ss.glslc_shaders(raw, f'/{rel}#{nm}')
     return rel, ss.uniq_keys(found), ss.var_pairs(found), trees
+
+
+def scan_main(ss, img, label):
+    """Ryu Ga Gotoku SLLZ v1 shader blocks embedded in main."""
+    out = []
+    n = len(img)
+    pos = img.find(b'SLLZ')
+    while 0 <= pos <= n - 16:
+        if img[pos + 4] in (0, 1) and img[pos + 5] == 1:
+            e = '<' if img[pos + 4] == 0 else '>'
+            hsz, dsz, csz = struct.unpack_from(
+                e + 'HII', img, pos + 6
+            )
+            if (
+                16 <= hsz < csz
+                and 0 < dsz <= 16_000_000
+                and pos + csz <= n
+            ):
+                raw = _unsllz_v1(bytes(img[pos:pos + csz]))
+                if raw is not None:
+                    if _GLSLC in raw:
+                        out += (
+                            ss.glslc_shaders(
+                                raw,
+                                f'{label}#SLLZ@{pos:#x}',
+                                need=False,
+                            )
+                            or []
+                        )
+                    pos = img.find(b'SLLZ', pos + csz)
+                    continue
+        pos = img.find(b'SLLZ', pos + 4)
+    return out
