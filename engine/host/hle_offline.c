@@ -189,8 +189,40 @@ HLE_FORCE("_ZN2nn3ngc46MaskProfanityWordsInTextForPlatformRegionChinaEPc", "Chin
 // ---------- err: error display applet. Only logged, no UI is shown ----------
 // every nn::err stand-in runs on the host's big stack (HLE_FORCE_BIG, hle_bigstack.c). Games call them from any thread, and Mario Kart 8 Deluxe's local
 // play shows its errors from a thread with a 4 KiB stack: the log line's fprintf (and DM_APPLET's own lines) ran past it (SIGSEGV). On hardware the call only starts the applet
+#ifdef __ANDROID__
+#define RF_N 32u
+static unsigned g_rf_seq;
+static const char *g_rf_file[RF_N];
+static const char *g_rf_fn[RF_N];
+static int g_rf_line[RF_N];
+Result dm_trace_fail(const char *file, int line, const char *fn) {
+  unsigned s = __atomic_fetch_add(&g_rf_seq, 1u, __ATOMIC_RELAXED) & (RF_N - 1u);
+  __atomic_store_n(&g_rf_file[s], file, __ATOMIC_RELAXED);
+  __atomic_store_n(&g_rf_line[s], line, __ATOMIC_RELAXED);
+  __atomic_store_n(&g_rf_fn[s], fn, __ATOMIC_RELAXED);
+  return 0x2A2u;
+}
+static void dm_trace_fail_dump(void) {
+  unsigned seq = __atomic_load_n(&g_rf_seq, __ATOMIC_RELAXED);
+  LOG("RES_FAIL trace: %u call(s) before ShowError", seq);
+  unsigned start = seq > RF_N ? seq - RF_N : 0u;
+  for (unsigned i = start; i < seq; i++) {
+    unsigned s = i & (RF_N - 1u);
+    const char *f = __atomic_load_n(&g_rf_file[s], __ATOMIC_RELAXED);
+    const char *fn = __atomic_load_n(&g_rf_fn[s], __ATOMIC_RELAXED);
+    int ln = __atomic_load_n(&g_rf_line[s], __ATOMIC_RELAXED);
+    if (!f) f = "?";
+    for (const char *q = f; *q; q++) if (*q == '/') f = q + 1;
+    LOG("  #%u %s:%d (%s)", i + 1u, f, ln, fn ? fn : "?");
+  }
+}
+#endif
 HLE_FORCE_BIG("_ZN2nn3err9ShowErrorENS0_9ErrorCodeE", "error display applet; the host only logs it", void, h_err_ShowCode, uint64_t code) { DM_APPLET("error"); LOG("game asks to show an error: %04u-%04u", (unsigned)(code & 0xffffffff), (unsigned)(code >> 32)); }
-HLE_FORCE_BIG("_ZN2nn3err9ShowErrorERKNS0_18ErrorResultVariantE", "error display applet; the host only logs it", void, h_err_ShowVar, const void *v) { DM_APPLET("error"); if (!v) { LOG("game asks to show an error (ErrorResultVariant: null)"); return; } const uint8_t *b = v; uint32_t w[4]; __builtin_memcpy(w, v, sizeof w); if (b[0] == 1) LOG("game asks to show an error (ErrorResultVariant): %04u-%04u (Result %#x)", 2000u + (w[1] & 0x1ffu), (w[1] >> 9) & 0x1fffu, w[1]); else if (b[0] == 2) LOG("game asks to show an error (ErrorResultVariant): %04u-%04u", w[1], w[2]); else LOG("game asks to show an error (ErrorResultVariant %08x %08x %08x %08x)", w[0], w[1], w[2], w[3]); }
+HLE_FORCE_BIG("_ZN2nn3err9ShowErrorERKNS0_18ErrorResultVariantE", "error display applet; the host only logs it", void, h_err_ShowVar, const void *v) { DM_APPLET("error");
+#ifdef __ANDROID__
+dm_trace_fail_dump();
+#endif
+ if (!v) { LOG("game asks to show an error (ErrorResultVariant: null)"); return; } const uint8_t *b = v; uint32_t w[4]; __builtin_memcpy(w, v, sizeof w); if (b[0] == 1) LOG("game asks to show an error (ErrorResultVariant): %04u-%04u (Result %#x)", 2000u + (w[1] & 0x1ffu), (w[1] >> 9) & 0x1fffu, w[1]); else if (b[0] == 2) LOG("game asks to show an error (ErrorResultVariant): %04u-%04u", w[1], w[2]); else LOG("game asks to show an error (ErrorResultVariant %08x %08x %08x %08x)", w[0], w[1], w[2], w[3]); }
 HLE_FORCE_BIG("_ZN2nn3err40ShowUnacceptableAddOnContentVersionErrorEv", "add-on content version mismatch error applet; the host only logs it", void, h_err_AocVer, void) { DM_APPLET("error"); LOG("game asks to show an error: add-on content version mismatch"); }
 HLE_FORCE_BIG("_ZN2nn3err39ShowUnacceptableApplicationVersionErrorEv", "game version mismatch error applet; the host only logs it", void, h_err_AppVer, void) { DM_APPLET("error"); LOG("game asks to show an error: game version mismatch"); }
 // Pokémon Legends: Z-A (SDK 19): the application's own error screen (an error code number and two messages in the argument) goes through the error applet as well

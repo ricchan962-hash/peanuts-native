@@ -11,7 +11,15 @@ typedef struct { const char *name; void *fn; } hle_ent;
 
 typedef uint32_t Result;   // nn::Result: w0, 0 = success
 #define RES_OK 0u
-#define RES_FAIL 0x2A2u      // Generic failure (cut features such as networking uniformly return this)
+#ifdef __ANDROID__
+#ifdef __cplusplus
+extern "C"
+#endif
+Result dm_trace_fail(const char *file, int line, const char *fn);
+#define RES_FAIL dm_trace_fail(__FILE__, __LINE__, __func__)
+#else
+#define RES_FAIL 0x2A2u
+#endif
 
 // Guest address → host object side table
 void *objmap_get(const void *guest);
