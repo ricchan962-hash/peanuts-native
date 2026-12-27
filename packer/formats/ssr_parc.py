@@ -73,7 +73,7 @@ def scan(ss, path, rel, head, args, found, trees):
             if nm.lower().endswith(_EXTS):
                 want.append((i, nm))
         if not want:
-            return rel, [], [], trees
+            return rel, {}, set(), trees
         f.seek(fito)
         ftab = f.read(nfi * 0x20)
         for i, nm in want:
