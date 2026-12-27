@@ -1818,15 +1818,39 @@ def jump_adr_offsets(insl, j):
             if m and 'w' + m.group(1)[1:] in idx: cmp = p; break
             # the index changes after the check; only general registers count: Mario Kart World main+0xea494 loads ldr s1,[x18,#0xc] between the check of w1 and the load, and s1 is not w1
             if any(p.reg_name(r)[0] in 'wx' and 'w' + p.reg_name(r)[1:] in idx for r in p.regs_access()[1]): return None
+        far_cmp = False
+        if cmp is None:
+            # Guarded bounds check scheduled further before b.hi (Yakuza Kiwami main+0x91b24c).
+            ld_i, fidx, saw_bhi = insl.index(ld), {'w' + ix}, False
+            control_flow = {CS_GRP_JUMP, CS_GRP_CALL, CS_GRP_RET, CS_GRP_INT, CS_GRP_IRET}
+            for k in range(ld_i - 1, max(-1, ld_i - 49), -1):
+                q = insl[k]
+                if q.address + 4 != insl[k + 1].address: break
+                if q.mnemonic == 'b.hi':
+                    if saw_bhi or q.address < q.operands[-1].imm <= insl[j].address: break
+                    saw_bhi = True; continue
+                m = re.fullmatch(r'(w\d+), (w\d+)', q.op_str) if q.mnemonic == 'mov' else None
+                if m and m.group(1) in fidx:
+                    fidx.remove(m.group(1)); fidx.add(m.group(2)); continue
+                m = re.fullmatch(r'([wx]\d+), #(0x[0-9a-f]+|\d+)', q.op_str) if q.mnemonic == 'cmp' else None
+                if m and saw_bhi and 'w' + m.group(1)[1:] in fidx:
+                    cmp, far_cmp = q, True; break
+                if any(q.reg_name(r)[0] in 'wx' and 'w' + q.reg_name(r)[1:] in fidx for r in q.regs_access()[1]): break
+                if saw_bhi and (q.mnemonic in ('msr', 'cfinv', 'rmif', 'setf8', 'setf16') or any(q.reg_name(r) == 'nzcv' for r in q.regs_access()[1])): break
+                if control_flow.intersection(q.groups) or q.mnemonic.startswith(('b.', 'bc.')) or q.mnemonic in ('svc', 'hvc', 'smc', 'brk', 'hlt', 'eret', 'drps', 'udf'): break
         if cmp is None: return None
         n, at = int(cmp.op_str.split('#')[1], 0) + 1, wa.operands[1].imm
         def targets(tb): return [at + struct.unpack_from('<i', IMG, tb + 4 * i)[0] for i in range(n)] if 0 <= tb and tb + 4 * n <= len(IMG) else None
         tb = table_base(insl, insl.index(ld), tb_reg)
-        if tb is not None: return targets(tb)
+        if tb is not None:
+            t = targets(tb)
+            if not far_cmp: return t
+            fa, fb = insl[0].address, insl[-1].address + 4
+            return t if t and all(fa <= x < fb and x % 4 == 0 and not cmp.address < x <= insl[j].address for x in t) else None
         # The base register was loaded further away (main+0x5f2a9c: hoisted out of the dispatch block): take every adrp + add pair in the function that builds it,
         # and accept the table only if exactly one candidate makes every target an instruction of this function
         fa, fb = insl[0].address, insl[-1].address + 4
-        ok = [tb for tb in table_cands(insl, tb_reg) if (t := targets(tb)) and all(fa <= x < fb and x % 4 == 0 for x in t)]
+        ok = [tb for tb in table_cands(insl, tb_reg) if (t := targets(tb)) and all(fa <= x < fb and x % 4 == 0 and (not far_cmp or not cmp.address < x <= insl[j].address) for x in t)]
         return targets(ok[0]) if len(ok) == 1 else None
     return None
 def table_cands(insl, rb):
