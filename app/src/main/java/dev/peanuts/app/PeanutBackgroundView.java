@@ -28,6 +28,8 @@ public final class PeanutBackgroundView extends View implements Choreographer.Fr
     private final float density;
     private final int baseAlpha;
     private Bitmap banana;
+    private static Bitmap bgCache;
+    private final android.graphics.RectF bgDst = new android.graphics.RectF();
     private boolean wanted, attached, posted, idleStops;
     private long lastNs;
     private double phase;   // seconds of drift so far
@@ -39,7 +41,7 @@ public final class PeanutBackgroundView extends View implements Choreographer.Fr
         super(c);
         density = getResources().getDisplayMetrics().density;
         boolean night = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        baseAlpha = night ? 40 : 72;   // low contrast: text and buttons stay readable
+        baseAlpha = night ? 75 : 190;   // low contrast: text and buttons stay readable
         paint.setAlpha(baseAlpha);
         shard.setColor(getContext().getColor(R.color.pn_primary_deep));
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -101,14 +103,12 @@ public final class PeanutBackgroundView extends View implements Choreographer.Fr
     }
 
     private Bitmap banana() {
-        if (banana == null) {
-            int px = Math.max(1, Math.round(PeanutGrid.TILE_DP * density));
-            Drawable d = getContext().getDrawable(R.drawable.ic_peanut);
-            banana = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888);
-            d.setBounds(0, 0, px, px);
-            d.draw(new Canvas(banana));
+        if (bgCache == null) {
+            android.graphics.BitmapFactory.Options o = new android.graphics.BitmapFactory.Options();
+            o.inScaled = false;
+            bgCache = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.bg_yuri, o);
         }
-        return banana;
+        return bgCache;
     }
 
     /** Called once for each banana popped (the launcher counts it and gives a light tick) */
@@ -120,19 +120,8 @@ public final class PeanutBackgroundView extends View implements Choreographer.Fr
      * @return true when a banana was popped
      */
     public boolean popAt(float x, float y) {
-        if (!dev.peanuts.ui.Backdrop.taps(this, x, y)) return false;   // only Classic's peanuts crack, Winter's snow puffs (dev.peanuts.ui.Backdrop)
-        double wx = phase * PeanutGrid.SPEED_X_DP * density, wy = phase * PeanutGrid.SPEED_Y_DP * density;
-        double[] flow = dev.peanuts.ui.BackgroundFlow.drift(this, PeanutGrid.GRID_DEG, PeanutGrid.SPEED_X_DP, PeanutGrid.SPEED_Y_DP); if (flow != null) { wx = flow[0]; wy = flow[1]; }   // the tap finds the banana where the shared background drew it
-        long k = PeanutGrid.hit(x, y, getWidth(), getHeight(), wx, wy, density);
-        if (k == PeanutGrid.NONE) return false;
-        long now = SystemClock.uptimeMillis();
-        Long at = popped.get(k);
-        if (at != null && now - at < RESPAWN_MS + GROW_MS) return false;
-        popped.put(k, now);
-        invalidate();
-        if (!running()) postInvalidateDelayed(RESPAWN_MS + GROW_MS);   // a still picture: the banana comes back without an animation
-        if (onPop != null) onPop.run();
-        return true;
+        dev.peanuts.ui.Backdrop.taps(this, x, y);
+        return false;
     }
 
     /** A banana's look at this time since its pop: scale and alpha factor, and how far its flecks have flown (0 = none) */
@@ -174,32 +163,15 @@ public final class PeanutBackgroundView extends View implements Choreographer.Fr
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        if (dev.peanuts.ui.Backdrop.draw(this, canvas)) return;   // the chosen theme's background (dev.peanuts.ui.Backdrop); Classic draws on here
+        if (dev.peanuts.ui.Backdrop.draw(this, canvas)) return;
         int w = getWidth(), h = getHeight();
         if (w == 0 || h == 0) return;
-        Bitmap b = banana();
-        float step = PeanutGrid.STEP_DP * density, row = PeanutGrid.ROW_DP * density, half = b.getWidth() / 2f;
-        // Rows alternate a half step sideways and a mirrored tilt, so the pattern repeats every step across and every two rows down.
-        // Each banana has an absolute row and column (PeanutGrid), which do not change as the drift wraps: that is how a pop stays on its banana.
-        double wx = phase * PeanutGrid.SPEED_X_DP * density, wy = phase * PeanutGrid.SPEED_Y_DP * density;
-        double[] flow = dev.peanuts.ui.BackgroundFlow.drift(this, PeanutGrid.GRID_DEG, PeanutGrid.SPEED_X_DP, PeanutGrid.SPEED_Y_DP); if (flow != null) { wx = flow[0]; wy = flow[1]; }   // one background across both screens (dev.peanuts.ui.BackgroundFlow)
-        int shiftC = (int) Math.floor(wx / step), shiftR = (int) Math.floor(wy / (2 * row));
-        float cx = w / 2f, cy = h / 2f, reach = (float) Math.hypot(w, h) / 2f + step;
-        int cols = (int) Math.ceil(reach / step) + 1, rows = 2 * ((int) Math.ceil(reach / row / 2) + 1);
-        long now = SystemClock.uptimeMillis();
-        if (!popped.isEmpty()) popped.values().removeIf(at -> now - at >= RESPAWN_MS + GROW_MS);   // grown back: forgotten
-        canvas.save();
-        canvas.rotate(PeanutGrid.GRID_DEG, cx, cy);
-        for (int r = -rows; r <= rows; r++) {
-            int rowId = r - 2 * shiftR - 1;
-            for (int c = -cols; c <= cols; c++) {
-                int colId = c - shiftC - 1;
-                canvas.save();
-                canvas.translate(cx + (float) PeanutGrid.centreX(rowId, colId, step, wx), cy + (float) PeanutGrid.centreY(rowId, row, wy));
-                drawPeanut(canvas, b, half, popped.isEmpty() ? null : popped.get(PeanutGrid.key(rowId, colId)), now, PeanutGrid.odd(rowId));
-                canvas.restore();
-            }
-        }
-        canvas.restore();
+        Bitmap bg = banana();
+        if (bg == null) return;
+        float sc = Math.max((float) w / bg.getWidth(), (float) h / bg.getHeight());
+        float sw = bg.getWidth() * sc, sh = bg.getHeight() * sc;
+        float l = (w - sw) / 2f, t = (h - sh) / 2f;
+        bgDst.set(l, t, l + sw, t + sh);
+        canvas.drawBitmap(bg, null, bgDst, paint);
     }
 }
