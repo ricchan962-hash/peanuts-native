@@ -5,7 +5,7 @@ name	BlazBlue: Cross Tag Battle
 ipa	BlazBlueCrossTagBattle.ipa
 app_category	public.app-category.games
 
-build	v589824	2.0.2	main=827daf833c23859be186ad4612dbe56c subsdk0=434bc9467960230aee33c2fad7940cc1 sdk=4fea41dd7345eca3a4ce829c398227a4
+build	v589824	2.0.2	main=827daf833c23859be186ad4612dbe56c	subsdk0=434bc9467960230aee33c2fad7940cc1	sdk=4fea41dd7345eca3a4ce829c398227a4
 package	v589824
 shader_versions	v589824
 

@@ -5,7 +5,7 @@ name	Neptunia x SENRAN KAGURA: Ninja Wars
 ipa	NeptuniaXSenranKaguraNinjaWars.ipa
 app_category	public.app-category.games
 
-build	v0	1.0.0	main=fb827bf029e0778a72fe8855335ca7d0 sdk=e8cdceb1e77a8465fe20f21928e8d296
+build	v0	1.0.0	main=fb827bf029e0778a72fe8855335ca7d0	sdk=e8cdceb1e77a8465fe20f21928e8d296
 package	v0
 shader_versions	v0
 

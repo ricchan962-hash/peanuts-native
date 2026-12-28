@@ -5,7 +5,7 @@ name	Azur Lane: Crosswave
 ipa	AzurLaneCrosswave.ipa
 app_category	public.app-category.games
 
-build	v65536	1.0.0	main=c403b87fcdad7604df5225d3a97e32c8 subsdk0=b9c00c0216af9b5b7f958ddbd25271c8 sdk=b2872a7bcc589969fb7afb8e372414e4
+build	v65536	1.0.0	main=c403b87fcdad7604df5225d3a97e32c8	subsdk0=b9c00c0216af9b5b7f958ddbd25271c8	sdk=b2872a7bcc589969fb7afb8e372414e4
 package	v65536
 shader_versions	v65536
 
