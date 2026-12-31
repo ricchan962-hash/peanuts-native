@@ -1023,7 +1023,7 @@
       ],
       "readme_update": "1.0.2",
       "package": "v131072",
-      "companion": false,
+      "companion": true,
       "since": "0.2.0",
       "contributors": [
         "Filip722"
@@ -1593,7 +1593,7 @@
       ],
       "readme_update": "1.0.38233",
       "package": "v589824",
-      "companion": false,
+      "companion": true,
       "since": "0.1.10",
       "contributors": [],
       "aka": [],
@@ -2642,7 +2642,7 @@
       ],
       "readme_update": "1.0.5",
       "package": "v327680",
-      "companion": false,
+      "companion": true,
       "since": "0.1.9",
       "contributors": [
         "Alliance-Sky"
@@ -2886,7 +2886,7 @@
       ],
       "readme_update": "1.0.2",
       "package": "v131072",
-      "companion": false,
+      "companion": true,
       "since": "0.2.0",
       "contributors": [
         "Alliance-Sky"
@@ -3472,7 +3472,7 @@
       ],
       "readme_update": "1.0.0",
       "package": "v0",
-      "companion": false,
+      "companion": true,
       "since": "0.2.0",
       "contributors": [
         "Coolaaron88"
@@ -4330,7 +4330,7 @@
       ],
       "readme_update": "1.05",
       "package": "v262144",
-      "companion": false,
+      "companion": true,
       "since": "0.1.6",
       "contributors": [],
       "aka": [],
