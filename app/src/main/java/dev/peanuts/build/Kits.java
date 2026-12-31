@@ -74,6 +74,11 @@ public final class Kits {
     private static final int CONNECT_MS = 8000, READ_MS = 20000, MANIFEST_MS = 4000;
 
     public static boolean remote() { return "remote".equals(BuildConfig.NX_KITS); }
+    public static boolean isLocal(String titleId) {
+        String s = BuildConfig.NX_LOCAL_GAMES;
+        return titleId != null && !s.isEmpty()
+            && ("," + s + ",").contains("," + titleId.toUpperCase(java.util.Locale.ROOT) + ",");
+    }
 
     static final String ALLOWED = "allowed";
 
@@ -1532,7 +1537,7 @@ public final class Kits {
      */
     public static String fix(Context c, String titleId, File pack) {
         if (PnkStore.changedSince(c, titleId, pack)) return FIX_BUILD;   // a .pnk kit installed, updated or removed since the pack was built (PnkStore.recordBuilt), in every APK
-        if (!remote() || PnkStore.installedMeta(c, titleId) != null) return null;
+        if (!remote() || isLocal(titleId) || PnkStore.installedMeta(c, titleId) != null) return null;
         File f = kept(pack, RECORD);
         Kit k = f == null ? null : manifest(c).get(titleId);
         if (k == null) return null;

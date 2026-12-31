@@ -126,8 +126,13 @@ def defineOf = { String path, String name -> def f = new File(repo, path); def m
 // store's file as scripts/tables.py paths prints it, which asks games/game.py's lookup, the one every Python tool reads through (the child of shaderInputsOf
 // too). It exits 1 when a named table of nxGames is not in the store, and the build stops here, at configuration: read as missing, a table would only
 // change the shader count and the inputs digest (shaderInputsOf turns its tool's failure into "unknown"). Without a manifest of nxGames nothing is run
+def nxLocalGames = nxKits == 'remote' ? nxGames.findAll { g ->
+    !(new File(repo, "kits/tables/${g}.tsv").isFile() ||
+      new File(repo, "kits/games/${g}.tsv").isFile() ||
+      new File(repo, "kits/games/${g}").isDirectory())
+} : []
 def nxStoredTables = { ->
-    if (!nxGames.any { new File(repo, "kits/tables/${it}.tsv").isFile() }) return [:]
+    if (nxKits == 'remote' || !nxGames.any { new File(repo, "kits/tables/${it}.tsv").isFile() }) return [:]
     def run = providers.exec { commandLine(['python3', new File(repo, 'scripts/tables.py').path, 'paths'] + nxGames); ignoreExitValue = true }
     if (run.result.get().exitValue != 0) throw new GradleException("the large tables kits/tables names are not all in the store (python3 scripts/tables.py get):\n${run.standardError.asText.get().trim()}")
     run.standardOutput.asText.get().readLines().findAll { it }.collectEntries { def c = it.split('\t'); [("${c[0]}/${c[1]}".toString()): new File(c[2])] }
@@ -521,6 +526,7 @@ android {
         buildConfigField 'String', 'NX_REWRITER', "\"$nxRewriter\""
         buildConfigField 'boolean', 'NX_GENERIC_HOST', "$nxGenericHost"   // Native.java/PackService.java branch on this instead of the per-title libnxhost_<id>.so name
         buildConfigField 'String', 'NX_KITS', "\"$nxKits\""   // bundled or remote (dev.peanuts.build.Kits)
+        buildConfigField 'String', 'NX_LOCAL_GAMES', "\"${nxLocalGames.collect { it.toUpperCase(java.util.Locale.ROOT) }.join(',')}\""
         buildConfigField 'String', 'NX_KITS_KEY', "\"$nxKitsKey\""   // the releases' public key (Kits.signed); empty: a bundled APK that fetches no kits
         buildConfigField 'boolean', 'NX_MOD_KITS', "$nxModKits"   // whether a newer mod kit may come from the releases (dev.peanuts.build.ModKits)
         externalNativeBuild {
@@ -792,7 +798,7 @@ if (nxPackEngine == 'native') {
             include 'engine/peanuts/mods/*.py'   // the shaders a files mod brings (mod_shaders.py, dev.peanuts.mods.ModShaders)
             include 'packer/rewriter_equiv/*'   // earlier rewriter files of identical output: their pack keys still count (pack_android.py EQUIV, RewriteKey)
             include 'packer/sdk_patches.tsv'   // the SDK cuts as data, which sdk_patches.py reads; the rewrite key hashes the module's rows of it (RewriteKey.sdkRows)
-            nxGames.each { include nxKits == 'remote' ? "games/$it/game.tsv" : "games/$it/**" }   // the profile of each game the APK runs // remote: its game.tsv only (PackCheck), the rest comes with its build kit
+            nxGames.each { include((nxKits == 'remote' && !(it in nxLocalGames)) ? "games/$it/game.tsv" : "games/$it/**") }   // the profile of each game the APK runs // remote: its game.tsv only (PackCheck), the rest comes with its build kit
             // the phone packer needs neither the development notes nor the host's prewarm seeds (assets/profiles or compiled into the host).
             exclude 'games/*/README.md', 'games/*/vk_prewarm.bin', 'games/*/vk_programs.bin', 'games/*/pc_build.tsv'   // vk_programs.bin (the .programs asset, below)
             include 'games/*/patches.py'   // every profile's rewriter patches: patch_nso.py lists them all in build_src.sha256, as on the Mac

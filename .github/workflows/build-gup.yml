@@ -1,4 +1,4 @@
-name: Build APK GuP (01006DD00CC96000)
+name: Build APK Yuri (All Games)
 
 on:
   workflow_dispatch:
@@ -14,6 +14,18 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Restore fixed debug keystore
+        env:
+          KEY_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEY_B64" ]; then
+            echo "::error::Secret ANDROID_DEBUG_KEYSTORE_B64 belum diisi. Jalankan make-keystore.yml dulu!"
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$KEY_B64" | tr -d '[:space:]' | base64 -d > "$HOME/.android/debug.keystore"
+          ls -lh "$HOME/.android/debug.keystore"
 
       - name: Install Linux build tools
         run: |
@@ -50,18 +62,26 @@ jobs:
           echo "STAGE_WORK=$STAGE_WORK" >> "$GITHUB_ENV"
           zsh scripts/ondevice-stage.sh "$STAGE_WORK"
 
-      - name: Build APK (01006DD00CC96000 side-by-side)
+      - name: Build APK Yuri (Generic Host + All Games)
         run: |
-          python3 scripts/tables.py get
+          VER="$(tr -d '[:space:]' < VERSION)"
+          IFS='.' read -r MAJ MIN PAT _ <<< "$VER"
+          VCODE=$(( 10#$MAJ * 10000000 + 10#$MIN * 100000 + 10#$PAT * 1000 + (10#${GITHUB_RUN_NUMBER:-0} % 1000) ))
+          GAMES="$(find games -mindepth 2 -maxdepth 2 -name game.tsv | cut -d/ -f2 | grep -E '^0100[0-9A-Fa-f]{12}$' | sort -u | paste -sd, -)"
+          COUNT="$(echo "$GAMES" | tr ',' '\n' | wc -l)"
+          echo "Version=$VER VersionCode=$VCODE Games=$COUNT"
           chmod +x app/gradlew
           cd app
           ./gradlew --no-daemon \
             -PnxPackStage="$STAGE_WORK/stage" \
-            -PnxGames=01006DD00CC96000,01003CE018AF6000,0100199023B2E000,010090F00A76A000,0100C9801FEE6000,01004D5023B32000,0100A4C023B34000,01008D0016AF4000,010065D012FA0000,01003AF0200B0000,0100544020572000 \
+            -PnxGames="$GAMES" \
             -PnxApp=gup \
             -PnxLabel="Yuri" \
-            -PnxKits=bundled \
+            -PnxGenericHost=true \
+            -PnxKits=remote \
             -PnxLsfg=true \
+            -PnxVersion="$VER" \
+            -PnxVersionCode="$VCODE" \
             apk
 
       - name: Locate APK
@@ -71,7 +91,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: peanuts-gup-01006DD00CC96000-apk
+          name: yuri-peanuts-apk
           if-no-files-found: error
           path: |
             app/out/*.apk

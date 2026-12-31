@@ -139,7 +139,7 @@ final class PackCheck {
         Map<String, byte[]> t = tools(c);
         if (t == null) return null;
         String gd = "games/" + p.titleId + "/";
-        if (dev.peanuts.build.Kits.remote()) {
+        if (dev.peanuts.build.Kits.remote() && !dev.peanuts.build.Kits.isLocal(p.titleId)) {
             // a remote APK's build hashed the game's folder as Kits.place left it: the kit's game.tsv and patches.tsv (a remote tools.zip has no patches.tsv,
             // and a kit fix may change either), the APK's patches.py. So the key is made from the same kit (the unchecked one, the pinned one the build took, else the
             // manifest's); without it on the phone the key cannot be told. This also covers a game a build kit added (Kits.overlay), whose game.tsv tools.zip lacks

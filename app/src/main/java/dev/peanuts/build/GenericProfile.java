@@ -204,7 +204,7 @@ public final class GenericProfile {
     private static File pairs(Context c, File dest, long installed, String titleId, File packDir) throws IOException {
         File of = ofPnk(packDir, Kits.PAIRS);
         if (of != null) return of;
-        if (Kits.remote()) {   // a remote APK's tools.zip has no tables: the pairs its build kept in the pack, else the cached build kit's
+        if (Kits.remote() && !Kits.isLocal(titleId)) { // a remote APK's tools.zip has no tables: the pairs its build kept in the pack, else the cached build kit's
             File kept = Kits.kept(packDir, Kits.PAIRS);
             if (kept != null) return kept;
             File kit = Kits.kit(c, titleId);
