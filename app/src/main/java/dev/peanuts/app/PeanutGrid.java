@@ -11,10 +11,10 @@ package dev.peanuts.app;
 final class PeanutGrid {
     private PeanutGrid() {}
 
-    static final float GRID_DEG = -14f;                        // the whole grid's tilt
-    static final float TILE_DP = 76, STEP_DP = 124, ROW_DP = 96;
-    static final float SPEED_X_DP = 9f, SPEED_Y_DP = 6f;       // drift, dp per second
-    static final float HIT_DP = 34;                            // a tap this near a banana's centre pops it (the tile is 76 dp, the banana fills about two thirds)
+    static final float GRID_DEG = 0f;                        // the whole grid's tilt
+    static final float TILE_DP = 104, STEP_DP = 156, ROW_DP = 128;
+    static final float SPEED_X_DP = 14f, SPEED_Y_DP = 0f;       // drift, dp per second
+    static final float HIT_DP = 46;                            // a tap this near a banana's centre pops it (the tile is 76 dp, the banana fills about two thirds)
 
     /** The rows that lean one way and are shifted half a step sideways (the rotation of the drawn banana follows it: 28° and -8°) */
     static boolean odd(int row) { return (row & 1) == 0; }
