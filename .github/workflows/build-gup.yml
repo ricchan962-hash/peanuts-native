@@ -62,6 +62,10 @@ jobs:
           echo "STAGE_WORK=$STAGE_WORK" >> "$GITHUB_ENV"
           zsh scripts/ondevice-stage.sh "$STAGE_WORK"
 
+      - name: Fetch game tables for kit manifest
+        run: |
+          python3 scripts/tables.py get --from https://github.com/igawa6/peanuts-native.git
+
       - name: Build APK Yuri (Generic Host + All Games)
         run: |
           VER="$(tr -d '[:space:]' < VERSION)"

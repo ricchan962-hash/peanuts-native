@@ -132,7 +132,7 @@ def nxLocalGames = nxKits == 'remote' ? nxGames.findAll { g ->
       new File(repo, "kits/games/${g}").isDirectory())
 } : []
 def nxStoredTables = { ->
-    if (nxKits == 'remote' || !nxGames.any { new File(repo, "kits/tables/${it}.tsv").isFile() }) return [:]
+    if (!nxGames.any { new File(repo, "kits/tables/${it}.tsv").isFile() }) return [:]
     def run = providers.exec { commandLine(['python3', new File(repo, 'scripts/tables.py').path, 'paths'] + nxGames); ignoreExitValue = true }
     if (run.result.get().exitValue != 0) throw new GradleException("the large tables kits/tables names are not all in the store (python3 scripts/tables.py get):\n${run.standardError.asText.get().trim()}")
     run.standardOutput.asText.get().readLines().findAll { it }.collectEntries { def c = it.split('\t'); [("${c[0]}/${c[1]}".toString()): new File(c[2])] }
