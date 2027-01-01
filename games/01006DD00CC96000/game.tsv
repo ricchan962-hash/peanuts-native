@@ -27,3 +27,11 @@ aspect_plan	02dd0df281384e4f98a90ea9e7725d93	width_movz	m0x10fbad0	e10f1932
 aspect_plan	02dd0df281384e4f98a90ea9e7725d93	width_movz	m0x10fbb6c	e10f1932
 aspect_plan	02dd0df281384e4f98a90ea9e7725d93	width_movz	m0x10fbcfc	e10f1932
 aspect_plan	02dd0df281384e4f98a90ea9e7725d93	width_movz	m0x10fbe34	e20f1932
+aspect_plan	02dd0df281384e4f98a90ea9e7725d93	ratio_fmov	m0x11abc8	623240bd
+present_interval	display
+fps_limit	30
+fps_lock	02dd0df281384e4f98a90ea9e7725d93	vsyncs_i32	0x2f0e868/0x30/0x310	1	0	Unity vSyncCount (q5 Fantastic)
+fps_lock	02dd0df281384e4f98a90ea9e7725d93	fps_i32	@0x2cc964c	1	0	Unity targetFrameRate
+fps_lock	02dd0df281384e4f98a90ea9e7725d93	secs_f32	0x2f0e848/0x48	1	0	Unity fixedDeltaTime
+fps_lock	02dd0df281384e4f98a90ea9e7725d93	secs_f32	0x2f0e848/0x50	1	0	Unity fixedDeltaTime (second copy)
+fps_lock	02dd0df281384e4f98a90ea9e7725d93	fps_f32	0x2f0e848/0x58	1	0	Unity fixed rate
