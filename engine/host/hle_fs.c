@@ -17,6 +17,7 @@
 #include "nup_image.h"
 #include "../peanuts/peanuts_nsp.h"   // DM_ROMFS=nsp:<dump>[|<dump>]: the RomFS read straight from the player's dumps (an image whose file entries have IMG_ENT_NSP)
 #include "save_sync.h"
+#include "gup_bg_patch.h"
 
 // Every take-over in this file runs on the big host stack (hle_bigstack.c): path buffers are sized by PATH_MAX and one file open takes 6-7 KB of stack, while a game's save thread can have as little as 8 KB (Super Mario 3D World + Bowser's Fury)
 #undef HLE_FORCE
@@ -1412,6 +1413,7 @@ HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Re
             if (!nup_z_get(m, ent->a, why, sizeof why)) { LOG("[RED] fs %s: cannot decompress it from %s: %s", path, ((nup_aux *)m->aux)->what, why); img_put_ref(si); return RES_FAIL; }
         }
         *out = FH_OUT(IMG_HANDLE(si, gen, k));
+    gup_bg_open_img(IMG_HANDLE(si, gen, k), path, (uint64_t)ent->b);
         fslog_img_open(si, k, path);   // DM_FSLOG names image files (fslog_img_open above)
         if (g_flag.fs) LOG("fs open [%.2fs] %s mode=%d → image entry %lld", (now_ns() - g_t0_ns) / 1e9, path, mode, (long long)k);
         return RES_OK;
@@ -1428,6 +1430,7 @@ HLE_FORCE("_ZN2nn2fs8OpenFileEPNS0_10FileHandleEPKci", "fsp-srv → open(2)", Re
     if (S_ISDIR(st.st_mode)) { close(fd); return RES_PATH_NOT_FOUND; }
     if (fd >= (int)sizeof g_fmode) die("fd beyond the table");
     g_fmode[fd] = (uint8_t)mode; *out = FH_OUT(fd);
+    gup_bg_open_fd(fd, path, (uint64_t)st.st_size);
     { const char *c = strchr(path, ':'); size_t ln = c ? (size_t)(c - path) : 0; uint16_t token = 0;
       for (int i = 0; c && i < g_nmnt; i++) if (strlen(g_mnt[i].name) == ln && !strncmp(g_mnt[i].name, path, ln) && g_mnt[i].txn_root >= 0) { token = (uint16_t)(g_mnt[i].txn_root + 1); break; }
       atomic_store(&g_ftxn[fd], token); }
@@ -1455,6 +1458,7 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
             if (!src) { LOG("[RED] fs ReadFile: cannot decompress a file of %s: %s", ((nup_aux *)m->aux)->what, why); return RES_FAIL; }
             dm_guest_write_prepare(buf, sz);
             memcpy(buf, src + off, sz);
+        gup_bg_apply_img(h, off, (uint8_t *)buf, sz, src, (size_t)x->b);
             nup_z_put(m, x->a);
             *out = sz; fs_stat_note(1, f0, sz);
             return RES_OK;
@@ -1470,7 +1474,8 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
                 static _Atomic int said; if (said++ < 8) LOG("[RED] fs ReadFile: cannot read %zu bytes at %lld of a file of the dumps (%s): %s", sz, (long long)off, pn_nsp_describe(m), pn_nsp_last_error());
                 return RES_FAIL;
             }
-            *out = sz; fs_stat_note(1, f0, sz);
+            gup_bg_apply_img(h, off, (uint8_t *)buf, sz, NULL, 0);
+        *out = sz; fs_stat_note(1, f0, sz);
             if (g_fslog) { pthread_mutex_lock(&g_fslog_lock); fprintf(g_fslog, "%.4f\t%s\t%lld\t%zu\t%p\n", (now_ns() - g_t0_ns) / 1e9, fslog_img_path(h), (long long)off, sz, buf); pthread_mutex_unlock(&g_fslog_lock); }
             return RES_OK;
         }
@@ -1498,6 +1503,8 @@ HLE_FORCE("_ZN2nn2fs8ReadFileEPmNS0_10FileHandleElPvm", "fsp-srv → pread(2)", 
         got += r;
         reprep = 0;   // cap consecutive zero-progress EFAULTs per offset, not total retries across a large read during unplace bursts (#1444)
     }
+    if (IMG_H(h)) gup_bg_apply_img_fd(h, fd, base, off, (uint8_t *)buf, got);
+    else gup_bg_apply_fd(fd, base, off, (uint8_t *)buf, got);
     *out = got;
     fs_stat_note(1, fst0, got);
     if (g_fslog) { pthread_mutex_lock(&g_fslog_lock);
@@ -1574,13 +1581,13 @@ HLE_FORCE("_ZN2nn2fs9CloseFileENS0_10FileHandleE", "fsp-srv → close(2)", void,
             const img_ent *x = &m->e[k];
             if (x->flags & IMG_ENT_ZSTD) nup_z_put(m, x->a);
             img_put_ref(si);   // temporary ref from img_get_handle_ref
-            img_put_ref(si);   // open-file ref from OpenFile
+            gup_bg_close_img(h); img_put_ref(si);   // open-file ref from OpenFile
         }
         return; }
 
     if (!h) return;   // the null handle after a failed open (see ReadFile): do not touch fd 0
     if (atomic_load(&g_ftxn[(int)h & 0xffff])) dm_thread_save_request();   // save fd only (#299)
-    g_fmode[(int)h & 0xffff] = 0; atomic_store(&g_ftxn[(int)h & 0xffff], 0);
+    g_fmode[(int)h & 0xffff] = 0; gup_bg_close_fd((int)h & 0xffff); atomic_store(&g_ftxn[(int)h & 0xffff], 0);
     close((int)h); }
 HLE_FORCE("_ZN2nn2fs15GetFileOpenModeENS0_10FileHandleE", "fsp-srv; the open mode is recorded by the host", int, h_fs_GetFileOpenMode, uint64_t h) { h = FH_IN(h); return IMG_H(h) ? MODE_READ : g_fmode[(int)h & 0xffff]; }
 

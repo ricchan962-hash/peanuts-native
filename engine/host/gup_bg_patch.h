@@ -1,0 +1,190 @@
+#pragma once
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <unistd.h>
+
+typedef struct {
+    int64_t off;
+    uint8_t orig[4];
+    float orig_w;
+} gup_bg_ent;
+
+typedef struct {
+    const char *name;
+    uint64_t fsize;
+    uint16_t start;
+    uint16_t count;
+} gup_bg_file;
+
+static const gup_bg_ent GUP_BG_ENTS[] = {
+    {0x19f4, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level0 r36 */
+    {0x5334, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level17 r210 */
+    {0x2784, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level20 r94 */
+    {0x5848, {0x00, 0x00, 0xfa, 0x44}, 2000.0f}, /* level22 r145 */
+    {0x21ac4, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level26 r1287 */
+    {0x252dc, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level26 r1405 */
+    {0x220ec, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level27 r1226 */
+    {0x6f64, {0x00, 0x00, 0x00, 0x45}, 2048.0f}, /* level28 r173 */
+    {0x2724, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level32 r100 */
+    {0x79ec, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level34 r158 */
+    {0x49594, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level35 r670 */
+    {0x49934, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level35 r678 */
+    {0x7434, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level36 r167 */
+    {0x537c, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level37 r56 */
+    {0x1fdac, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level38 r1204 */
+    {0x23b44, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level38 r1333 */
+    {0x58eb84c, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* sharedassets0.assets r4768 */
+    {0x2391d1c, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* sharedassets2.assets r5017 */
+    {0x2396c14, {0x00, 0x00, 0x00, 0x45}, 2048.0f}, /* sharedassets2.assets r5187 */
+    {0x2397464, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* sharedassets2.assets r5205 */
+    {0x2398214, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* sharedassets2.assets r5233 */
+    {0x2398a24, {0x00, 0x00, 0x00, 0x45}, 2048.0f}, /* sharedassets2.assets r5249 */
+    {0xb7954, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* sharedassets24.assets r1179 */
+};
+
+static const gup_bg_file GUP_BG_FILES[] = {
+    {"level0", 10244ULL, 0, 1},
+    {"level17", 42692ULL, 1, 1},
+    {"level20", 24604ULL, 2, 1},
+    {"level22", 45244ULL, 3, 1},
+    {"level26", 337900ULL, 4, 2},
+    {"level27", 286072ULL, 6, 1},
+    {"level28", 48552ULL, 7, 1},
+    {"level32", 21476ULL, 8, 1},
+    {"level34", 56048ULL, 9, 1},
+    {"level35", 374268ULL, 10, 2},
+    {"level36", 53972ULL, 12, 1},
+    {"level37", 27332ULL, 13, 1},
+    {"level38", 315700ULL, 14, 2},
+    {"sharedassets0.assets", 94526036ULL, 16, 1},
+    {"sharedassets2.assets", 38544208ULL, 17, 5},
+    {"sharedassets24.assets", 1052276ULL, 22, 1},
+};
+
+enum { GUP_BG_NFILES = (int)(sizeof(GUP_BG_FILES) / sizeof(GUP_BG_FILES[0])) };
+static _Atomic uint8_t g_bg_fd[65536];
+static pthread_mutex_t g_bg_mu = PTHREAD_MUTEX_INITIALIZER;
+static struct { uint64_t h; uint8_t fid; } g_bg_img[64];
+
+static inline double gup_bg_shape(void) {
+    const char *pid = getenv("DM_PROGRAM_ID");
+    if (!pid || strtoull(pid, NULL, 16) != 0x01006DD00CC96000ULL) return 0.0;
+    const char *e = getenv("DM_VK_PICTURE_ASPECT");
+    int w = 0, h = 0; char tail = 0;
+    if (!e || sscanf(e, "%d:%d%c", &w, &h, &tail) != 2 || w <= 0 || h <= 0) return 0.0;
+    double a = (double)w / (double)h;
+    return (a > (16.0 / 9.0) + 0.02 && a < 4.0) ? a : 0.0;
+}
+
+static inline uint8_t gup_bg_lookup(const char *path, uint64_t fsize) {
+    const char *pid = getenv("DM_PROGRAM_ID");
+    if (!pid || strtoull(pid, NULL, 16) != 0x01006DD00CC96000ULL) return 0;
+    if (!path || !fsize) return 0;
+    const char *b = strrchr(path, '/');
+    b = b ? b + 1 : path;
+    const char *c = strrchr(b, ':');
+    if (c) b = c + 1;
+    for (int i = 0; i < GUP_BG_NFILES; i++) {
+        if (fsize == GUP_BG_FILES[i].fsize && strcasecmp(b, GUP_BG_FILES[i].name) == 0)
+            return (uint8_t)(i + 1);
+    }
+    return 0;
+}
+
+static inline void gup_bg_open_fd(int fd, const char *path, uint64_t fsize) {
+    if (fd < 0 || fd >= 65536) return;
+    atomic_store(&g_bg_fd[fd], gup_bg_lookup(path, fsize));
+}
+
+static inline void gup_bg_close_fd(int fd) {
+    if (fd < 0 || fd >= 65536) return;
+    atomic_store(&g_bg_fd[fd], 0);
+}
+
+static inline void gup_bg_open_img(uint64_t h, const char *path, uint64_t fsize) {
+    if (!h) return;
+    uint8_t fid = gup_bg_lookup(path, fsize);
+    pthread_mutex_lock(&g_bg_mu);
+    int slot = -1;
+    for (int i = 0; i < 64; i++) {
+        if (g_bg_img[i].h == h) {
+            if (!fid) { g_bg_img[i].h = 0; g_bg_img[i].fid = 0; }
+            else g_bg_img[i].fid = fid;
+            pthread_mutex_unlock(&g_bg_mu);
+            return;
+        }
+        if (slot < 0 && g_bg_img[i].h == 0) slot = i;
+    }
+    if (fid && slot >= 0) { g_bg_img[slot].h = h; g_bg_img[slot].fid = fid; }
+    pthread_mutex_unlock(&g_bg_mu);
+}
+
+static inline void gup_bg_close_img(uint64_t h) {
+    if (!h) return;
+    pthread_mutex_lock(&g_bg_mu);
+    for (int i = 0; i < 64; i++) {
+        if (g_bg_img[i].h == h) { g_bg_img[i].h = 0; g_bg_img[i].fid = 0; break; }
+    }
+    pthread_mutex_unlock(&g_bg_mu);
+}
+
+static inline uint8_t gup_bg_find_img(uint64_t h) {
+    if (!h) return 0;
+    uint8_t fid = 0;
+    pthread_mutex_lock(&g_bg_mu);
+    for (int i = 0; i < 64; i++) {
+        if (g_bg_img[i].h == h) { fid = g_bg_img[i].fid; break; }
+    }
+    pthread_mutex_unlock(&g_bg_mu);
+    return fid;
+}
+
+static inline void gup_bg_apply(uint8_t fid, int fd, int64_t base, int64_t off,
+                                uint8_t *buf, size_t n,
+                                const uint8_t *full, size_t full_sz) {
+    if (!fid || !buf || !n || off < 0) return;
+    double shape = gup_bg_shape();
+    if (shape <= 0.0) return;
+    const gup_bg_file *f = &GUP_BG_FILES[fid - 1];
+    int64_t r0 = off, r1 = off + (int64_t)n;
+    for (uint16_t i = 0; i < f->count; i++) {
+        const gup_bg_ent *e = &GUP_BG_ENTS[f->start + i];
+        int64_t p0 = e->off, p1 = p0 + 4;
+        if (r1 <= p0 || r0 >= p1) continue;
+        float nw = (float)(e->orig_w * (shape / (16.0 / 9.0)) + 128.0);
+        uint8_t nb[4];
+        memcpy(nb, &nw, 4);
+        int64_t a = r0 > p0 ? r0 : p0;
+        int64_t b = r1 < p1 ? r1 : p1;
+        int ok = 0;
+        if (a == p0 && b == p1) {
+            ok = memcmp(buf + (p0 - r0), e->orig, 4) == 0;
+        } else if (full && (uint64_t)p1 <= (uint64_t)full_sz) {
+            ok = memcmp(full + p0, e->orig, 4) == 0;
+        } else if (fd >= 0) {
+            uint8_t tmp[4];
+            ok = pread(fd, tmp, 4, base + p0) == 4 && memcmp(tmp, e->orig, 4) == 0;
+        }
+        if (ok) memcpy(buf + (a - r0), nb + (a - p0), (size_t)(b - a));
+    }
+}
+
+static inline void gup_bg_apply_fd(int fd, int64_t base, int64_t off, uint8_t *buf, size_t n) {
+    if (fd < 0 || fd >= 65536) return;
+    gup_bg_apply(atomic_load(&g_bg_fd[fd]), fd, base, off, buf, n, NULL, 0);
+}
+
+static inline void gup_bg_apply_img(uint64_t h, int64_t off, uint8_t *buf, size_t n,
+                                    const uint8_t *full, size_t full_sz) {
+    gup_bg_apply(gup_bg_find_img(h), -1, 0, off, buf, n, full, full_sz);
+}
+
+static inline void gup_bg_apply_img_fd(uint64_t h, int fd, int64_t base, int64_t off,
+                                       uint8_t *buf, size_t n) {
+    gup_bg_apply(gup_bg_find_img(h), fd, base, off, buf, n, NULL, 0);
+}
