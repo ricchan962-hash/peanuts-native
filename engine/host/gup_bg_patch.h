@@ -71,9 +71,18 @@ static _Atomic uint8_t g_bg_fd[65536];
 static pthread_mutex_t g_bg_mu = PTHREAD_MUTEX_INITIALIZER;
 static struct { uint64_t h; uint8_t fid; } g_bg_img[64];
 
-static inline double gup_bg_shape(void) {
+static inline int gup_bg_is_gup(void) {
     const char *pid = getenv("DM_PROGRAM_ID");
-    if (!pid || strtoull(pid, NULL, 16) != 0x01006DD00CC96000ULL) return 0.0;
+    if (pid && *pid) return strtoull(pid, NULL, 16) == 0x01006DD00CC96000ULL;
+#ifdef DM_GAME_PROGRAM_ID
+    if ((uint64_t)DM_GAME_PROGRAM_ID == 0x01006DD00CC96000ULL) return 1;
+#endif
+    const char *bid = getenv("PN_BUILD_ID");
+    return bid && strncasecmp(bid, "02DD0DF281384E4F98A90EA9E7725D93", 32) == 0;
+}
+
+static inline double gup_bg_shape(void) {
+    if (!gup_bg_is_gup()) return 0.0;
     const char *e = getenv("DM_VK_PICTURE_ASPECT");
     int w = 0, h = 0; char tail = 0;
     if (!e || sscanf(e, "%d:%d%c", &w, &h, &tail) != 2 || w <= 0 || h <= 0) return 0.0;
@@ -82,8 +91,7 @@ static inline double gup_bg_shape(void) {
 }
 
 static inline uint8_t gup_bg_lookup(const char *path, uint64_t fsize) {
-    const char *pid = getenv("DM_PROGRAM_ID");
-    if (!pid || strtoull(pid, NULL, 16) != 0x01006DD00CC96000ULL) return 0;
+    if (!gup_bg_is_gup()) return 0;
     if (!path || !fsize) return 0;
     const char *b = strrchr(path, '/');
     b = b ? b + 1 : path;
