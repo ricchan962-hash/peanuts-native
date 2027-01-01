@@ -24,6 +24,8 @@ typedef struct {
 static const gup_bg_ent GUP_BG_ENTS[] = {
     {0x19f4, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level0 r36 */
     {0x5334, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level17 r210 */
+    {0x3e1c, {0x00, 0x00, 0x00, 0x45}, 2048.0f}, /* level17 r166 BoardDOWN */
+    {0x4ad0, {0x00, 0x00, 0x00, 0x45}, 2048.0f}, /* level17 r192 BoardUP */
     {0x2784, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level20 r94 */
     {0x5848, {0x00, 0x00, 0xfa, 0x44}, 2000.0f}, /* level22 r145 */
     {0x21ac4, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level26 r1287 */
@@ -49,22 +51,42 @@ static const gup_bg_ent GUP_BG_ENTS[] = {
 
 static const gup_bg_file GUP_BG_FILES[] = {
     {"level0", 10244ULL, 0, 1},
-    {"level17", 42692ULL, 1, 1},
-    {"level20", 24604ULL, 2, 1},
-    {"level22", 45244ULL, 3, 1},
-    {"level26", 337900ULL, 4, 2},
-    {"level27", 286072ULL, 6, 1},
-    {"level28", 48552ULL, 7, 1},
-    {"level32", 21476ULL, 8, 1},
-    {"level34", 56048ULL, 9, 1},
-    {"level35", 374268ULL, 10, 2},
-    {"level36", 53972ULL, 12, 1},
-    {"level37", 27332ULL, 13, 1},
-    {"level38", 315700ULL, 14, 2},
-    {"sharedassets0.assets", 94526036ULL, 16, 1},
-    {"sharedassets2.assets", 38544208ULL, 17, 5},
-    {"sharedassets24.assets", 1052276ULL, 22, 1},
+    {"level17", 42692ULL, 1, 3},
+    {"level20", 24604ULL, 4, 1},
+    {"level22", 45244ULL, 5, 1},
+    {"level26", 337900ULL, 6, 2},
+    {"level27", 286072ULL, 8, 1},
+    {"level28", 48552ULL, 9, 1},
+    {"level32", 21476ULL, 10, 1},
+    {"level34", 56048ULL, 11, 1},
+    {"level35", 374268ULL, 12, 2},
+    {"level36", 53972ULL, 14, 1},
+    {"level37", 27332ULL, 15, 1},
+    {"level38", 315700ULL, 16, 2},
+    {"sharedassets0.assets", 94526036ULL, 18, 1},
+    {"sharedassets2.assets", 38544208ULL, 19, 5},
+    {"sharedassets24.assets", 1052276ULL, 24, 1},
 };
+
+typedef struct {
+    const char *name;
+    uint64_t fsize;
+    int64_t off;
+    uint8_t orig[20];
+    uint8_t repl[20];
+} gup_bg_fix;
+
+static const gup_bg_fix GUP_BG_FIXES[] = {
+    /* level0 cam22: cf=1->2, bg=(0.19,0.30,0.47,0)->(1,1,1,1) */
+    {"level0", 10244ULL, 0x15d0,
+     {0x01,0x00,0x00,0x00, 0xc5,0xc4,0x44,0x3e, 0x9b,0x9a,0x9a,0x3e, 0xef,0x3f,0x2f,0x23, 0x00,0x00,0x00,0x00},
+     {0x02,0x00,0x00,0x00, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f}},
+    /* level17 cam85: cf=1->2, bg=(0.19,0.30,0.47,0)->(1,1,1,1) */
+    {"level17", 42692ULL, 0x3228,
+     {0x01,0x00,0x00,0x00, 0xc5,0xc4,0x44,0x3e, 0x9b,0x9a,0x9a,0x3e, 0xef,0x3f,0x2f,0x23, 0x00,0x00,0x00,0x00},
+     {0x02,0x00,0x00,0x00, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f}},
+};
+enum { GUP_BG_NFIXES = (int)(sizeof(GUP_BG_FIXES) / sizeof(GUP_BG_FIXES[0])) };
 
 enum { GUP_BG_NFILES = (int)(sizeof(GUP_BG_FILES) / sizeof(GUP_BG_FILES[0])) };
 static _Atomic uint8_t g_bg_fd[65536];
@@ -181,6 +203,27 @@ static inline void gup_bg_apply(uint8_t fid, int fd, int64_t base, int64_t off,
             ok = pread(fd, tmp, 4, base + p0) == 4 && memcmp(tmp, e->orig, 4) == 0;
         }
         if (ok) { memcpy(buf + (a - r0), nb + (a - p0), (size_t)(b - a)); fprintf(stderr, "[gup_bg] PATCH %s off=%#llx -> %.1f\n", f->name, (unsigned long long)p0, nw); }
+    }
+    for (int i = 0; i < GUP_BG_NFIXES; i++) {
+        const gup_bg_fix *fx = &GUP_BG_FIXES[i];
+        if (fx->fsize != f->fsize || strcasecmp(fx->name, f->name) != 0) continue;
+        int64_t p0 = fx->off, p1 = p0 + 20;
+        if (r1 <= p0 || r0 >= p1) continue;
+        int64_t a = r0 > p0 ? r0 : p0;
+        int64_t b = r1 < p1 ? r1 : p1;
+        int ok = 0;
+        if (a == p0 && b == p1) {
+            ok = memcmp(buf + (p0 - r0), fx->orig, 20) == 0;
+        } else if (full && (uint64_t)p1 <= (uint64_t)full_sz) {
+            ok = memcmp(full + p0, fx->orig, 20) == 0;
+        } else if (fd >= 0) {
+            uint8_t tmp[20];
+            ok = pread(fd, tmp, 20, base + p0) == 20 && memcmp(tmp, fx->orig, 20) == 0;
+        }
+        if (ok) {
+            memcpy(buf + (a - r0), fx->repl + (a - p0), (size_t)(b - a));
+            fprintf(stderr, "[gup_bg] FIX %s off=%#llx -> solid white\n", fx->name, (unsigned long long)p0);
+        }
     }
 }
 
