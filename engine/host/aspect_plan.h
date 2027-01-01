@@ -64,6 +64,15 @@ static inline int asp_word(const struct asp_row *r, double shape, uint32_t *out)
     return 1;
   }
   if (r->kind == 'w') {   // MOVZ, 32 or 64 bit, any shift: sf 10 100101 hw imm16 Rd
+    if (((r->expected & 0xffffffe0u) == 0x32190fe0u ||
+         (r->expected & 0xffffffe0u) == 0xb2790fe0u) &&
+        (r->expected & 31u) < 31u) {
+      uint32_t w = asp_width(1920, shape);
+      if (w < 64 || w > 0xffff) return 0;
+      *out = (r->expected & 0x80000000u) | 0x52800000u |
+             (w << 5) | (r->expected & 31u);
+      return 1;
+    }
     if ((r->expected & 0x7f800000u) != 0x52800000u)
       return 0;
     uint32_t imm = (r->expected >> 5) & 0xffff, w = asp_width(imm, shape);

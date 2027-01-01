@@ -19,3 +19,7 @@ sys_resource	0x0
 mem_used	0x5a00000
 shader_groups	/Data/=data
 shader_note	Girls und Panzer Dream Tank Match DX shaders
+aspect_plan	02dd0df281384e4f98a90ea9e7725d93	width_movz	m0x10fb92c	17a08052
+aspect_plan	02dd0df281384e4f98a90ea9e7725d93	width_movz	m0x10fb9c0	e80f1932
+aspect_plan	02dd0df281384e4f98a90ea9e7725d93	width_movz	m0x10fb9dc	e80f1932
+aspect_plan	02dd0df281384e4f98a90ea9e7725d93	width_movz	m0xe110ac	e80f1932
