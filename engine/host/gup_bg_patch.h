@@ -90,8 +90,10 @@ static inline uint8_t gup_bg_lookup(const char *path, uint64_t fsize) {
     const char *c = strrchr(b, ':');
     if (c) b = c + 1;
     for (int i = 0; i < GUP_BG_NFILES; i++) {
-        if (fsize == GUP_BG_FILES[i].fsize && strcasecmp(b, GUP_BG_FILES[i].name) == 0)
+        if (fsize == GUP_BG_FILES[i].fsize && strcasecmp(b, GUP_BG_FILES[i].name) == 0) {
+            fprintf(stderr, "[gup_bg] MATCH %s sz=%llu shape=%.3f\n", b, (unsigned long long)fsize, gup_bg_shape());
             return (uint8_t)(i + 1);
+        }
     }
     return 0;
 }
@@ -170,7 +172,7 @@ static inline void gup_bg_apply(uint8_t fid, int fd, int64_t base, int64_t off,
             uint8_t tmp[4];
             ok = pread(fd, tmp, 4, base + p0) == 4 && memcmp(tmp, e->orig, 4) == 0;
         }
-        if (ok) memcpy(buf + (a - r0), nb + (a - p0), (size_t)(b - a));
+        if (ok) { memcpy(buf + (a - r0), nb + (a - p0), (size_t)(b - a)); fprintf(stderr, "[gup_bg] PATCH %s off=%#llx -> %.1f\n", f->name, (unsigned long long)p0, nw); }
     }
 }
 
