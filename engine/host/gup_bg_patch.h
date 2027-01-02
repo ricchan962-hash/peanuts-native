@@ -79,11 +79,11 @@ typedef struct {
 static const gup_bg_fix GUP_BG_FIXES[] = {
     /* level0 cam22: cf=1->2, bg=(0.19,0.30,0.47,0)->(1,1,1,1) */
     {"level0", 10244ULL, 0x15d0,
-     {0x01,0x00,0x00,0x00, 0xc5,0xc4,0x44,0x3e, 0x9b,0x9a,0x9a,0x3e, 0xef,0x3f,0x2f,0x23, 0x00,0x00,0x00,0x00},
+     {0x01,0x00,0x00,0x00, 0xc5,0xc4,0x44,0x3e, 0x9b,0x9a,0x9a,0x3e, 0xf3,0xf2,0xf2,0x3e, 0x00,0x00,0x00,0x00},
      {0x02,0x00,0x00,0x00, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f}},
     /* level17 cam85: cf=1->2, bg=(0.19,0.30,0.47,0)->(1,1,1,1) */
     {"level17", 42692ULL, 0x3228,
-     {0x01,0x00,0x00,0x00, 0xc5,0xc4,0x44,0x3e, 0x9b,0x9a,0x9a,0x3e, 0xef,0x3f,0x2f,0x23, 0x00,0x00,0x00,0x00},
+     {0x01,0x00,0x00,0x00, 0xc5,0xc4,0x44,0x3e, 0x9b,0x9a,0x9a,0x3e, 0xf3,0xf2,0xf2,0x3e, 0x00,0x00,0x00,0x00},
      {0x02,0x00,0x00,0x00, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f, 0x00,0x00,0x80,0x3f}},
 };
 enum { GUP_BG_NFIXES = (int)(sizeof(GUP_BG_FIXES) / sizeof(GUP_BG_FIXES[0])) };
@@ -212,17 +212,24 @@ static inline void gup_bg_apply(uint8_t fid, int fd, int64_t base, int64_t off,
         int64_t a = r0 > p0 ? r0 : p0;
         int64_t b = r1 < p1 ? r1 : p1;
         int ok = 0;
+        uint8_t tmp[20];
+        const uint8_t *g = NULL;
         if (a == p0 && b == p1) {
-            ok = memcmp(buf + (p0 - r0), fx->orig, 20) == 0;
+            g = (const uint8_t *)(buf + (p0 - r0));
+            ok = memcmp(g, fx->orig, 20) == 0;
         } else if (full && (uint64_t)p1 <= (uint64_t)full_sz) {
-            ok = memcmp(full + p0, fx->orig, 20) == 0;
-        } else if (fd >= 0) {
-            uint8_t tmp[20];
-            ok = pread(fd, tmp, 20, base + p0) == 20 && memcmp(tmp, fx->orig, 20) == 0;
+            g = (const uint8_t *)(full + p0);
+            ok = memcmp(g, fx->orig, 20) == 0;
+        } else if (fd >= 0 && pread(fd, tmp, 20, base + p0) == 20) {
+            g = tmp;
+            ok = memcmp(g, fx->orig, 20) == 0;
         }
         if (ok) {
             memcpy(buf + (a - r0), fx->repl + (a - p0), (size_t)(b - a));
             fprintf(stderr, "[gup_bg] FIX %s off=%#llx -> solid white\n", fx->name, (unsigned long long)p0);
+        } else if (g) {
+            fprintf(stderr, "[gup_bg] FIX_MISS %s off=%#llx got=", fx->name, (unsigned long long)p0);
+            for (int k = 0; k < 20; k++) fprintf(stderr, "%02x%s", g[k], k == 19 ? "\n" : " ");
         }
     }
 }
