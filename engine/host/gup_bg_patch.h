@@ -27,6 +27,7 @@ static const gup_bg_ent GUP_BG_ENTS[] = {
     {0x3e1c, {0x00, 0x00, 0x00, 0x45}, 2048.0f}, /* level17 r166 BoardDOWN */
     {0x4ad0, {0x00, 0x00, 0x00, 0x45}, 2048.0f}, /* level17 r192 BoardUP */
     {0x2784, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level20 r94 */
+    {0x337c, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level20 r119 dot */
     {0x5848, {0x00, 0x00, 0xfa, 0x44}, 2000.0f}, /* level22 r145 */
     {0x21ac4, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level26 r1287 */
     {0x252dc, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* level26 r1405 */
@@ -46,26 +47,27 @@ static const gup_bg_ent GUP_BG_ENTS[] = {
     {0x2397464, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* sharedassets2.assets r5205 */
     {0x2398214, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* sharedassets2.assets r5233 */
     {0x2398a24, {0x00, 0x00, 0x00, 0x45}, 2048.0f}, /* sharedassets2.assets r5249 */
+    {0x239b2ec, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* sharedassets2.assets r5331 dot */
     {0xb7954, {0x00, 0x00, 0xf0, 0x44}, 1920.0f}, /* sharedassets24.assets r1179 */
 };
 
 static const gup_bg_file GUP_BG_FILES[] = {
     {"level0", 10244ULL, 0, 1},
     {"level17", 42692ULL, 1, 3},
-    {"level20", 24604ULL, 4, 1},
-    {"level22", 45244ULL, 5, 1},
-    {"level26", 337900ULL, 6, 2},
-    {"level27", 286072ULL, 8, 1},
-    {"level28", 48552ULL, 9, 1},
-    {"level32", 21476ULL, 10, 1},
-    {"level34", 56048ULL, 11, 1},
-    {"level35", 374268ULL, 12, 2},
-    {"level36", 53972ULL, 14, 1},
-    {"level37", 27332ULL, 15, 1},
-    {"level38", 315700ULL, 16, 2},
-    {"sharedassets0.assets", 94526036ULL, 18, 1},
-    {"sharedassets2.assets", 38544208ULL, 19, 5},
-    {"sharedassets24.assets", 1052276ULL, 24, 1},
+    {"level20", 24604ULL, 4, 2},
+    {"level22", 45244ULL, 6, 1},
+    {"level26", 337900ULL, 7, 2},
+    {"level27", 286072ULL, 9, 1},
+    {"level28", 48552ULL, 10, 1},
+    {"level32", 21476ULL, 11, 1},
+    {"level34", 56048ULL, 12, 1},
+    {"level35", 374268ULL, 13, 2},
+    {"level36", 53972ULL, 15, 1},
+    {"level37", 27332ULL, 16, 1},
+    {"level38", 315700ULL, 17, 2},
+    {"sharedassets0.assets", 94526036ULL, 19, 1},
+    {"sharedassets2.assets", 38544208ULL, 20, 6},
+    {"sharedassets24.assets", 1052276ULL, 26, 1},
 };
 
 typedef struct {
